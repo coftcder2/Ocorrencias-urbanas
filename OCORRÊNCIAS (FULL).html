@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Registro de Ocorrências - RJ</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet Fullscreen -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-fullscreen/dist/leaflet.fullscreen.css" />
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- jQuery para autocomplete -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.13.1/jquery-ui.min.js"></script>
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.1/themes/base/jquery-ui.css">
+    <style>
+        body {
+            padding: 0;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        #map {
+            height: 100vh;
+            width: 100%;
+            z-index: 1;
+        }
+        .form-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 450px;
+            max-height: 90vh;
+            overflow-y: auto;
+            background-color: rgba(255, 255, 255, 0.98);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+        .form-panel.collapsed {
+            width: 60px;
+            height: 60px;
+            overflow: hidden;
+            padding: 10px;
+        }
+        .form-panel.collapsed .panel-content {
+            display: none;
+        }
+        .form-panel.collapsed .panel-header {
+            margin-bottom: 0;
+        }
+        .form-panel.collapsed .toggle-btn {
+            margin: 0;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            cursor: pointer;
+        }
+        .panel-header h4 {
+            margin: 0;
+            font-size: 1.25rem;
+        }
+        .toggle-btn {
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            color: #2c3e50;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+        .toggle-btn:hover {
+            background-color: rgba(0, 0, 0, 0.05);
+        }
+        .form-section {
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .form-section h5 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        .required-field::after {
+            content: " *";
+            color: #e74c3c;
+        }
+        .btn-report {
+            background-color: #e74c3c;
+            color: white;
+            font-weight: 600;
+            padding: 10px 20px;
+            border: none;
+            width: 100%;
+        }
+        .btn-report:hover {
+            background-color: #c0392b;
+        }
+        .map-title {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 10px 15px;
+            border-radius: 5px;
+            font-weight: 600;
+            z-index: 1000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .search-panel {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 400px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            padding: 15px;
+        }
+        .search-panel h5 {
+            margin: 0 0 10px 0;
+            font-size: 1rem;
+            color: #2c3e50;
+        }
+        .search-input-group {
+            display: flex;
+            gap: 10px;
+        }
+        .search-input {
+            flex: 1;
+        }
+        .incident-marker {
+            background-color: #e74c3c;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .incident-marker:hover {
+            transform: scale(1.2);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        .incident-marker.selected {
+            transform: scale(1.5);
+            box-shadow: 0 0 0 4px rgba(231, 76, 60, 0.3), 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 1000 !important;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+        .vehicle-marker {
+            background-color: #3498db;
+        }
+        .person-marker {
+            background-color: #9b59b6;
+        }
+        .commercial-marker {
+            background-color: #f39c12;
+        }
+        .other-marker {
+            background-color: #2ecc71;
+        }
+        .infra-marker {
+            background-color: #8e44ad;
+        }
+        .sanitation-marker {
+            background-color: #16a085;
+        }
+        .public-marker {
+            background-color: #d35400;
+        }
+        .incident-list {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 300px;
+            max-height: 300px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        .incident-item {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-left: 3px solid transparent;
+        }
+        .incident-item:hover {
+            background-color: #f8f9fa;
+            transform: translateX(3px);
+        }
+        .incident-item.selected {
+            background-color: #e3f2fd;
+            border-left-color: #2196F3;
+            transform: translateX(3px);
+        }
+        .incident-item:last-child {
+            border-bottom: none;
+        }
+        .incident-type-badge {
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            color: white;
+            margin-right: 5px;
+        }
+        .marker-popup-content {
+            font-size: 14px;
+            max-width: 200px;
+        }
+        .street-view-link {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 6px 12px;
+            background-color: #4285F4;
+            color: white !important;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 12px;
+            transition: background-color 0.3s;
+        }
+        .street-view-link:hover {
+            background-color: #3367D6;
+            color: white;
+        }
+        .street-view-link i {
+            margin-right: 5px;
+        }
+        .coordinates-display {
+            font-family: monospace;
+            background-color: #f8f9fa;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .ui-autocomplete {
+            max-height: 200px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            z-index: 1001 !important;
+        }
+        .action-buttons {
+            margin-top: 10px;
+            display: flex;
+            gap: 5px;
+        }
+        .btn-sm {
+            padding: 2px 8px;
+            font-size: 12px;
+        }
+        .urgency-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            margin-left: 5px;
+        }
+        .low-urgency {
+            background-color: #2ecc71;
+            color: white;
+        }
+        .medium-urgency {
+            background-color: #f39c12;
+            color: white;
+        }
+        .high-urgency {
+            background-color: #e74c3c;
+            color: white;
+        }
+        .zoom-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .zoom-controls button {
+            width: 40px;
+            height: 40px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            background-color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .zoom-controls button:hover {
+            background-color: #f8f9fa;
+            transform: scale(1.05);
+        }
+        
+        /* Estatísticas */
+        .stats-panel {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            width: 320px;
+            max-height: 400px;
+            overflow-y: auto;
+            background-color: rgba(255, 255, 255, 0.98);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            padding: 20px;
+        }
+        .stats-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .stats-header h5 {
+            margin: 0;
+            color: #2c3e50;
+        }
+        .stats-card {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #3498db;
+        }
+        .stats-card h6 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 14px;
+        }
+        .stats-numbers {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stats-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .stats-change {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background-color: #e8f5e9;
+            color: #2ecc71;
+        }
+        .stats-change.negative {
+            background-color: #ffebee;
+            color: #e74c3c;
+        }
+        .stats-categories {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .stats-category {
+            flex: 1;
+            min-width: 120px;
+            background-color: white;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .stats-category-name {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-bottom: 5px;
+        }
+        .stats-category-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .stats-chart-container {
+            height: 150px;
+            margin-top: 15px;
+        }
+        
+        /* Controles do Mapa */
+        .map-controls-panel {
+            position: absolute;
+            top: 20px;
+            right: 490px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .map-controls-panel.collapsed-form {
+            right: 90px;
+        }
+        .map-controls-panel button {
+            width: 40px;
+            height: 40px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            background-color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .map-controls-panel button:hover {
+            background-color: #f8f9fa;
+            transform: scale(1.05);
+        }
+        .map-controls-panel button.active {
+            background-color: #3498db;
+            color: white;
+            border-color: #2980b9;
+        }
+        
+        @media (max-width: 768px) {
+            .form-panel {
+                width: 95%;
+                right: 2.5%;
+                left: 2.5%;
+            }
+            .form-panel.collapsed {
+                width: 60px;
+                right: 20px;
+                left: auto;
+            }
+            .search-panel {
+                width: 90%;
+                left: 5%;
+            }
+            .incident-list {
+                width: 95%;
+                left: 2.5%;
+            }
+            .zoom-controls {
+                bottom: 330px;
+            }
+            .stats-panel {
+                width: 90%;
+                left: 5%;
+                top: 150px;
+            }
+            .map-controls-panel {
+                top: 150px;
+                right: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Título do Mapa -->
+    <div class="map-title">
+        <i class="fas fa-map-marker-alt"></i> Mapa de Ocorrências - <span id="incidentCount">0</span> registro(s)
+    </div>
+    
+    <!-- Painel de Busca por Bairro -->
+    <div class="search-panel">
+        <h5><i class="fas fa-search"></i> Buscar por Bairro do Rio de Janeiro</h5>
+        <div class="search-input-group">
+            <input type="text" id="neighborhoodSearch" class="form-control search-input" placeholder="Digite o nome do bairro...">
+            <button class="btn btn-primary" id="searchBtn">
+                <i class="fas fa-search"></i>
+            </button>
+            <button class="btn btn-outline-secondary" id="resetViewBtn" title="Voltar para vista padrão">
+                <i class="fas fa-home"></i>
+            </button>
+        </div>
+        <div class="mt-2">
+            <small class="text-muted">Ex: Copacabana, Ipanema, Tijuca, Botafogo, etc.</small>
+        </div>
+    </div>
+    
+    <!-- Painel de Estatísticas -->
+    <div class="stats-panel" id="statsPanel">
+        <div class="stats-header">
+            <h5><i class="fas fa-chart-bar"></i> Estatísticas</h5>
+            <button class="toggle-btn" id="toggleStatsBtn" title="Recolher/Expandir">
+                <i class="fas fa-chevron-up"></i>
+            </button>
+        </div>
+        <div class="stats-content" id="statsContent">
+            <div class="stats-card">
+                <h6>Total de Ocorrências</h6>
+                <div class="stats-numbers">
+                    <div class="stats-number" id="totalIncidents">0</div>
+                    <div class="stats-change" id="incidentsChange">+0%</div>
+                </div>
+            </div>
+            
+            <div class="stats-card">
+                <h6>Distribuição por Categoria</h6>
+                <div class="stats-categories">
+                    <div class="stats-category">
+                        <div class="stats-category-name">Crimes</div>
+                        <div class="stats-category-value" id="crimeCount">0</div>
+                    </div>
+                    <div class="stats-category">
+                        <div class="stats-category-name">Infraestrutura</div>
+                        <div class="stats-category-value" id="infraCount">0</div>
+                    </div>
+                    <div class="stats-category">
+                        <div class="stats-category-name">Saneamento</div>
+                        <div class="stats-category-value" id="sanitationCount">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats-card">
+                <h6>Níveis de Urgência</h6>
+                <div class="stats-categories">
+                    <div class="stats-category">
+                        <div class="stats-category-name">Alta</div>
+                        <div class="stats-category-value text-danger" id="highUrgencyCount">0</div>
+                    </div>
+                    <div class="stats-category">
+                        <div class="stats-category-name">Média</div>
+                        <div class="stats-category-value text-warning" id="mediumUrgencyCount">0</div>
+                    </div>
+                    <div class="stats-category">
+                        <div class="stats-category-name">Baixa</div>
+                        <div class="stats-category-value text-success" id="lowUrgencyCount">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats-card">
+                <h6>Distribuição Geográfica</h6>
+                <div class="stats-chart-container">
+                    <canvas id="neighborhoodChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Mapa -->
+    <div id="map"></div>
+    
+    <!-- Painel do Formulário -->
+    <div class="form-panel" id="formPanel">
+        <div class="panel-header" id="panelHeader">
+            <h4><i class="fas fa-exclamation-circle"></i> Registrar Ocorrência</h4>
+            <button class="toggle-btn" id="toggleBtn" title="Recolher/Expandir">
+                <i class="fas fa-chevron-up"></i>
+            </button>
+        </div>
+        
+        <div class="panel-content" id="panelContent">
+            <form id="incidentForm">
+                <!-- Seção: Tipo de Ocorrência -->
+                <div class="form-section">
+                    <h5>Categoria da Ocorrência</h5>
+                    
+                    <div class="mb-3">
+                        <label for="incidentCategory" class="form-label required-field">Categoria Principal</label>
+                        <select class="form-select" id="incidentCategory" required onchange="toggleIncidentType()">
+                            <option value="" selected disabled>Selecione a categoria</option>
+                            <option value="crime">Crime / Segurança Pública</option>
+                            <option value="infrastructure">Infraestrutura Urbana</option>
+                            <option value="sanitation">Saneamento e Limpeza</option>
+                            <option value="public_services">Serviços Públicos</option>
+                            <option value="other">Outro</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="crimeTypeSection" style="display: none;">
+                        <label for="crimeType" class="form-label required-field">Tipo de Crime</label>
+                        <select class="form-select" id="crimeType">
+                            <option value="" selected disabled>Selecione o tipo de crime</option>
+                            <option value="vehicle_theft">Roubo/Furto de Veículo</option>
+                            <option value="person_robbery">Roubo a Pessoa</option>
+                            <option value="burglary">Arrombamento/Furto em Residência</option>
+                            <option value="commercial_robbery">Roubo a Comércio</option>
+                            <option value="cellphone_theft">Furto de Celular</option>
+                            <option value="other_crime">Outro Crime</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="infrastructureTypeSection" style="display: none;">
+                        <label for="infrastructureType" class="form-label required-field">Tipo de Problema de Infraestrutura</label>
+                        <select class="form-select" id="infrastructureType">
+                            <option value="" selected disabled>Selecione o tipo de problema</option>
+                            <option value="asphalt_hole">Asfalto com buracos</option>
+                            <option value="no_paving">Falta de pavimentação</option>
+                            <option value="sidewalk_damage">Calçada danificada</option>
+                            <option value="traffic_signal">Problema de sinalização de trânsito</option>
+                            <option value="street_light">Lâmpada de poste danificada/apagada</option>
+                            <option value="fallen_tree">Árvore caída ou com risco de queda</option>
+                            <option value="bench_damage">Banco de praça danificado</option>
+                            <option value="playground_issue">Problema em playground/área de lazer</option>
+                            <option value="other_infra">Outro problema de infraestrutura</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="sanitationTypeSection" style="display: none;">
+                        <label for="sanitationType" class="form-label required-field">Tipo de Problema de Saneamento/Limpeza</label>
+                        <select class="form-select" id="sanitationType">
+                            <option value="" selected disabled>Selecione o tipo de problema</option>
+                            <option value="garbage_accumulation">Acúmulo de lixo</option>
+                            <option value="sewage_leak">Vazamento de esgoto</option>
+                            <option value="water_leak">Vazamento de água</option>
+                            <option value="drain_clogged">Bueiro entupido</option>
+                            <option value="flooding">Alagamento</option>
+                            <option value="illegal_dumping">Descarte irregular de resíduos</option>
+                            <option value="odor_problem">Mau cheiro</option>
+                            <option value="other_sanitation">Outro problema de saneamento</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="urgencyLevel" class="form-label">Nível de Urgência</label>
+                        <select class="form-select" id="urgencyLevel">
+                            <option value="low">Baixa - Problema crônico</option>
+                            <option value="medium" selected>Média - Precisa de atenção</option>
+                            <option value="high">Alta - Risco à segurança</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Seção: Detalhes da Ocorrência -->
+                <div class="form-section">
+                    <h5>Detalhes da Ocorrência</h5>
+                    
+                    <div class="mb-3">
+                        <label for="incidentTitle" class="form-label required-field">Título da Ocorrência</label>
+                        <input type="text" class="form-control" id="incidentTitle" placeholder="Ex: Buraco grande na Rua X, Acúmulo de lixo na Praça Y" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="incidentDescription" class="form-label required-field">Descrição Detalhada</label>
+                        <textarea class="form-control" id="incidentDescription" rows="3" placeholder="Descreva os detalhes do problema: tamanho, localização específica, risco envolvido, etc." required></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="incidentDate" class="form-label required-field">Data da Observação</label>
+                            <input type="date" class="form-control" id="incidentDate" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="incidentTime" class="form-label required-field">Horário Aproximado</label>
+                            <input type="time" class="form-control" id="incidentTime" required>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="address" class="form-label">Endereço ou Ponto de Referência</label>
+                        <input type="text" class="form-control" id="address" placeholder="Ex: Rua das Flores, 123, Próximo ao mercado">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label required-field">Localização no Mapa</label>
+                        <div class="alert alert-info py-2">
+                            <small><i class="fas fa-mouse-pointer"></i> Clique no mapa para marcar a localização exata da ocorrência</small>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label for="latitude" class="form-label">Latitude</label>
+                                <input type="text" class="form-control" id="latitude" readonly required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="longitude" class="form-label">Longitude</label>
+                                <input type="text" class="form-control" id="longitude" readonly required>
+                            </div>
+                        </div>
+                        <div id="streetViewLinkContainer" class="mt-2" style="display: none;">
+                            <a id="streetViewLink" href="#" target="_blank" class="street-view-link">
+                                <i class="fas fa-street-view"></i> Visualizar local no Google Street View
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Seção: Informações Adicionais para Infraestrutura -->
+                <div class="form-section" id="infraDetailsSection" style="display: none;">
+                    <h5>Detalhes do Problema de Infraestrutura</h5>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="problemSize" class="form-label">Tamanho/Extensão do Problema</label>
+                            <select class="form-select" id="problemSize">
+                                <option value="" selected>Selecione</option>
+                                <option value="small">Pequeno (até 1m²)</option>
+                                <option value="medium">Médio (1-5m²)</option>
+                                <option value="large">Grande (acima de 5m²)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="riskLevel" class="form-label">Nível de Risco</label>
+                            <select class="form-select" id="riskLevel">
+                                <option value="" selected>Selecione</option>
+                                <option value="low">Baixo - Inconveniente</option>
+                                <option value="medium">Médio - Dificulta passagem</option>
+                                <option value="high">Alto - Perigo iminente</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="affectedArea" class="form-label">Área Afetada</label>
+                        <select class="form-select" id="affectedArea" multiple>
+                            <option value="street">Rua</option>
+                            <option value="sidewalk">Calçada</option>
+                            <option value="square">Praça</option>
+                            <option value="park">Parque</option>
+                            <option value="crosswalk">Faixa de pedestres</option>
+                            <option value="bike_lane">Ciclovia</option>
+                        </select>
+                        <small class="text-muted">Segure Ctrl para selecionar múltiplas opções</small>
+                    </div>
+                </div>
+                
+                <!-- Seção: Informações para Contato -->
+                <div class="form-section">
+                    <h5>Informações para Contato</h5>
+                    
+                    <div class="mb-3">
+                        <label for="reporterName" class="form-label">Nome do Relator (opcional)</label>
+                        <input type="text" class="form-control" id="reporterName" placeholder="Seu nome completo">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="reporterPhone" class="form-label">Telefone para Contato (opcional)</label>
+                        <input type="tel" class="form-control" id="reporterPhone" placeholder="(21) 99999-9999">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="reporterEmail" class="form-label">E-mail (opcional)</label>
+                        <input type="email" class="form-control" id="reporterEmail" placeholder="seu.email@exemplo.com">
+                    </div>
+                    
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="allowContact">
+                        <label class="form-check-label" for="allowContact">
+                            Autorizo contato para mais informações
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Botão de Envio -->
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-report">
+                        <i class="fas fa-paper-plane"></i> Registrar Ocorrência
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="resetForm">
+                        <i class="fas fa-broom"></i> Limpar Formulário
+                    </button>
+                </div>
+                
+                <div class="mt-3">
+                    <small class="text-muted">Campos marcados com * são obrigatórios.</small>
+                    <small class="text-muted d-block">As ocorrências são salvas automaticamente no seu navegador.</small>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Painel de Ocorrências Registradas -->
+    <div class="incident-list">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0"><i class="fas fa-list"></i> Ocorrências Registradas</h6>
+            <div>
+                <button class="btn btn-sm btn-outline-info me-1" id="filterBtn" title="Filtrar ocorrências">
+                    <i class="fas fa-filter"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" id="clearAllBtn" title="Limpar todas as ocorrências">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+        <div id="filterOptions" style="display: none; margin-bottom: 10px;">
+            <select class="form-select form-select-sm" id="categoryFilter">
+                <option value="">Todas as categorias</option>
+                <option value="crime">Crimes</option>
+                <option value="infrastructure">Infraestrutura</option>
+                <option value="sanitation">Saneamento</option>
+                <option value="public_services">Serviços Públicos</option>
+            </select>
+        </div>
+        <div id="incidentsContainer">
+            <div class="incident-item" id="noIncidents">Nenhuma ocorrência registrada ainda.</div>
+        </div>
+    </div>
+
+    <!-- Controles do Mapa -->
+    <div class="map-controls-panel" id="mapControlsPanel">
+        <button id="mapTypeStreet" class="active" title="Mapa de Ruas">
+            <i class="fas fa-road"></i>
+        </button>
+        <button id="mapTypeSatellite" title="Mapa de Satélite">
+            <i class="fas fa-satellite"></i>
+        </button>
+        <button id="mapTypeHybrid" title="Mapa Híbrido">
+            <i class="fas fa-layer-group"></i>
+        </button>
+        <button id="mapTypeTerrain" title="Mapa de Terreno">
+            <i class="fas fa-mountain"></i>
+        </button>
+        <button id="toggleStatsPanelBtn" title="Mostrar/ocultar estatísticas">
+            <i class="fas fa-chart-bar"></i>
+        </button>
+    </div>
+
+    <!-- Controles de Zoom -->
+    <div class="zoom-controls">
+        <button id="zoomInBtn" title="Aumentar zoom">
+            <i class="fas fa-plus"></i>
+        </button>
+        <button id="zoomOutBtn" title="Diminuir zoom">
+            <i class="fas fa-minus"></i>
+        </button>
+        <button id="zoomToSelectedBtn" title="Zoom na ocorrência selecionada" style="display: none;">
+            <i class="fas fa-search-location"></i>
+        </button>
+        <button id="zoomToAllBtn" title="Zoom para todas as ocorrências">
+            <i class="fas fa-expand"></i>
+        </button>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Fullscreen -->
+    <script src="https://unpkg.com/leaflet-fullscreen"></script>
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Inicialização do mapa
+        const map = L.map('map').setView([-22.9068, -43.1729], 12); // Centro do Rio de Janeiro
+        
+        // Definir diferentes tipos de mapa
+        const mapLayers = {
+            street: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                name: 'Mapa de Ruas'
+            }),
+            satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri',
+                name: 'Satélite'
+            }),
+            hybrid: L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+                attribution: '© Google',
+                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                name: 'Híbrido'
+            }),
+            terrain: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenTopoMap',
+                name: 'Terreno'
+            })
+        };
+        
+        // Adicionar camada padrão (ruas)
+        mapLayers.street.addTo(map);
+        
+        // Configurar Fullscreen
+        map.addControl(new L.Control.Fullscreen({
+            title: {
+                'false': 'Tela cheia',
+                'true': 'Sair da tela cheia'
+            }
+        }));
+        
+        // Estado atual do mapa
+        let currentMapType = 'street';
+        
+        // Chave para armazenamento no localStorage
+        const STORAGE_KEY = 'rio_incidents_data';
+        
+        // Array para armazenar ocorrências registradas
+        let registeredIncidents = [];
+        
+        // Marcador para a localização selecionada
+        let incidentMarker = null;
+        
+        // Estado do painel (expandido por padrão)
+        let isPanelExpanded = true;
+        let isStatsPanelExpanded = true;
+        
+        // Ocorrência atualmente selecionada
+        let selectedIncidentId = null;
+        
+        // Estatísticas anteriores (para cálculo de mudança)
+        let previousIncidentCount = 0;
+        
+        // Gráfico de bairros
+        let neighborhoodChart = null;
+        
+        // Lista de bairros do Rio de Janeiro para autocomplete
+        const rioNeighborhoods = [
+            "Copacabana", "Ipanema", "Leblon", "Botafogo", "Flamengo", "Laranjeiras", 
+            "Catete", "Glória", "Lapa", "Centro", "Santa Teresa", "Tijuca", "Maracanã",
+            "Vila Isabel", "Grajaú", "Andaraí", "Barra da Tijuca", "Recreio dos Bandeirantes",
+            "Jacarepaguá", "Taquara", "Campo Grande", "Santa Cruz", "Bangu", "Realengo",
+            "Madureira", "Méier", "São Cristóvão", "Benfica", "Caju", "São Conrado",
+            "Gávea", "Jardim Botânico", "Humaitá", "Urca", "Cosme Velho", "Leme",
+            "São Francisco Xavier", "Riachuelo", "Engenho Novo", "Inhaúma", "Maria da Graça",
+            "Del Castilho", "Ilha do Governador", "Ilha de Paquetá", "Ramos", "Olaria",
+            "Penha", "Brás de Pina", "Cordovil", "Parada de Lucas", "Vigário Geral",
+            "Complexo do Alemão", "Penha Circular", "Bonsucesso", "Manguinhos",
+            "Higienópolis", "Engenho de Dentro", "Piedade", "Abolição", "Pilares",
+            "Cachambi", "Engenho da Rainha", "Tomás Coelho", "Engenheiro Leal",
+            "Cascadura", "Quintino Bocaiúva", "Água Santa", "Encantado", "Lins de Vasconcelos",
+            "Meyer", "Todos os Santos", "Cavalcanti", "Engenheiro Pedreira", "Cosmos",
+            "Pechincha", "Curicica", "Freguesia", "Anil", "Gardênia Azul", "Camorim",
+            "Vargem Pequena", "Vargem Grande", "Barra de Guaratiba", "Pedra de Guaratiba",
+            "Sepetiba", "Santa Teresa", "Joá"
+        ];
+        
+        // Coordenadas aproximadas dos principais bairros (para fallback)
+        const neighborhoodCoordinates = {
+            "Copacabana": [-22.9714, -43.1826],
+            "Ipanema": [-22.9839, -43.2047],
+            "Leblon": [-22.9860, -43.2244],
+            "Botafogo": [-22.9511, -43.1865],
+            "Flamengo": [-22.9331, -43.1786],
+            "Tijuca": [-22.9289, -43.2347],
+            "Barra da Tijuca": [-23.0014, -43.3653],
+            "Centro": [-22.9068, -43.1729],
+            "Lapa": [-22.9131, -43.1819],
+            "Santa Teresa": [-22.9208, -43.1856],
+            "Maracanã": [-22.9122, -43.2306],
+            "Vila Isabel": [-22.9197, -43.2472],
+            "Grajaú": [-22.9278, -43.2572],
+            "Andaraí": [-22.9275, -43.2408],
+            "Recreio dos Bandeirantes": [-23.0311, -43.4778],
+            "Jacarepaguá": [-22.9458, -43.3478],
+            "Campo Grande": [-22.9044, -43.5617],
+            "Santa Cruz": [-22.9228, -43.6853],
+            "Bangu": [-22.8839, -43.4689],
+            "Madureira": [-22.8769, -43.3414],
+            "Méier": [-22.9011, -43.2828],
+            "São Cristóvão": [-22.9069, -43.2264],
+            "Gávea": [-22.9756, -43.2311],
+            "Urca": [-22.9472, -43.1653],
+            "Leme": [-22.9664, -43.1686],
+            "Ilha do Governador": [-22.8069, -43.2092],
+            "Penha": [-22.8442, -43.2875],
+            "Complexo do Alemão": [-22.8639, -43.2564],
+            "Rocinha": [-22.9886, -43.2483],
+            "Cidade de Deus": [-22.9919, -43.3692]
+        };
+        
+        // Função para mostrar/ocultar tipos de incidentes baseado na categoria
+        function toggleIncidentType() {
+            const category = document.getElementById('incidentCategory').value;
+            
+            // Ocultar todas as seções de tipo específico
+            document.getElementById('crimeTypeSection').style.display = 'none';
+            document.getElementById('infrastructureTypeSection').style.display = 'none';
+            document.getElementById('sanitationTypeSection').style.display = 'none';
+            document.getElementById('infraDetailsSection').style.display = 'none';
+            
+            // Mostrar a seção correspondente
+            if (category === 'crime') {
+                document.getElementById('crimeTypeSection').style.display = 'block';
+            } else if (category === 'infrastructure') {
+                document.getElementById('infrastructureTypeSection').style.display = 'block';
+                document.getElementById('infraDetailsSection').style.display = 'block';
+            } else if (category === 'sanitation') {
+                document.getElementById('sanitationTypeSection').style.display = 'block';
+            }
+        }
+        
+        // Funções para armazenamento local
+        function saveIncidentsToStorage() {
+            try {
+                // Remover referências circulares antes de salvar
+                const incidentsToSave = registeredIncidents.map(incident => {
+                    const { marker, ...incidentData } = incident;
+                    return incidentData;
+                });
+                
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(incidentsToSave));
+                console.log('Ocorrências salvas no localStorage:', incidentsToSave.length);
+                return true;
+            } catch (error) {
+                console.error('Erro ao salvar ocorrências:', error);
+                alert('Erro ao salvar as ocorrências. Os dados podem ser muito grandes.');
+                return false;
+            }
+        }
+        
+        function loadIncidentsFromStorage() {
+            try {
+                const savedData = localStorage.getItem(STORAGE_KEY);
+                if (savedData) {
+                    const parsedData = JSON.parse(savedData);
+                    console.log('Ocorrências carregadas do localStorage:', parsedData.length);
+                    return parsedData;
+                }
+            } catch (error) {
+                console.error('Erro ao carregar ocorrências:', error);
+            }
+            return [];
+        }
+        
+        // Inicializar com dados salvos
+        registeredIncidents = loadIncidentsFromStorage();
+        previousIncidentCount = registeredIncidents.length;
+        
+        // Função para gerar link do Google Street View
+        function generateStreetViewLink(lat, lng) {
+            return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+        }
+        
+        // Função para gerar link do Google Maps normal
+        function generateMapsLink(lat, lng) {
+            return `https://www.google.com/maps?q=${lat},${lng}`;
+        }
+        
+        // Função para obter o nome da categoria
+        function getCategoryName(category) {
+            const categoryNames = {
+                'crime': 'Crime',
+                'infrastructure': 'Infraestrutura',
+                'sanitation': 'Saneamento',
+                'public_services': 'Serviços Públicos',
+                'other': 'Outro'
+            };
+            return categoryNames[category] || 'Desconhecido';
+        }
+        
+        // Função para obter o nome do tipo específico
+        function getIncidentTypeName(category, type) {
+            if (category === 'crime') {
+                const crimeNames = {
+                    'vehicle_theft': 'Roubo de Veículo',
+                    'person_robbery': 'Roubo a Pessoa',
+                    'burglary': 'Arrombamento',
+                    'commercial_robbery': 'Roubo a Comércio',
+                    'cellphone_theft': 'Furto de Celular',
+                    'other_crime': 'Outro Crime'
+                };
+                return crimeNames[type] || 'Crime Desconhecido';
+            } else if (category === 'infrastructure') {
+                const infraNames = {
+                    'asphalt_hole': 'Buraco no Asfalto',
+                    'no_paving': 'Falta de Pavimentação',
+                    'sidewalk_damage': 'Calçada Danificada',
+                    'traffic_signal': 'Problema de Sinalização',
+                    'street_light': 'Lâmpada Danificada',
+                    'fallen_tree': 'Árvore Caída',
+                    'bench_damage': 'Banco Danificado',
+                    'playground_issue': 'Problema em Playground',
+                    'other_infra': 'Outro Problema de Infraestrutura'
+                };
+                return infraNames[type] || 'Problema de Infraestrutura';
+            } else if (category === 'sanitation') {
+                const sanitationNames = {
+                    'garbage_accumulation': 'Acúmulo de Lixo',
+                    'sewage_leak': 'Vazamento de Esgoto',
+                    'water_leak': 'Vazamento de Água',
+                    'drain_clogged': 'Bueiro Entupido',
+                    'flooding': 'Alagamento',
+                    'illegal_dumping': 'Descarte Irregular',
+                    'odor_problem': 'Mau Cheiro',
+                    'other_sanitation': 'Outro Problema de Saneamento'
+                };
+                return sanitationNames[type] || 'Problema de Saneamento';
+            }
+            return 'Ocorrência';
+        }
+        
+        // Função para obter a cor do marcador baseado na categoria
+        function getMarkerColor(category) {
+            const colors = {
+                'crime': '#e74c3c',
+                'infrastructure': '#8e44ad',
+                'sanitation': '#16a085',
+                'public_services': '#d35400',
+                'other': '#95a5a6'
+            };
+            return colors[category] || '#e74c3c';
+        }
+        
+        // Função para obter a classe CSS do marcador
+        function getMarkerClass(category) {
+            const classes = {
+                'crime': 'incident-marker',
+                'infrastructure': 'infra-marker',
+                'sanitation': 'sanitation-marker',
+                'public_services': 'public-marker',
+                'other': 'other-marker'
+            };
+            return classes[category] || 'incident-marker';
+        }
+        
+        // Função para obter o ícone da categoria
+        function getCategoryIcon(category, type) {
+            if (category === 'crime') {
+                const crimeIcons = {
+                    'vehicle_theft': 'fa-car',
+                    'person_robbery': 'fa-user',
+                    'burglary': 'fa-house',
+                    'commercial_robbery': 'fa-store',
+                    'cellphone_theft': 'fa-mobile-alt',
+                    'other_crime': 'fa-exclamation-triangle'
+                };
+                return crimeIcons[type] || 'fa-exclamation-triangle';
+            } else if (category === 'infrastructure') {
+                const infraIcons = {
+                    'asphalt_hole': 'fa-road',
+                    'no_paving': 'fa-road',
+                    'sidewalk_damage': 'fa-walking',
+                    'traffic_signal': 'fa-traffic-light',
+                    'street_light': 'fa-lightbulb',
+                    'fallen_tree': 'fa-tree',
+                    'bench_damage': 'fa-chair',
+                    'playground_issue': 'fa-child',
+                    'other_infra': 'fa-tools'
+                };
+                return infraIcons[type] || 'fa-tools';
+            } else if (category === 'sanitation') {
+                const sanitationIcons = {
+                    'garbage_accumulation': 'fa-trash',
+                    'sewage_leak': 'fa-toilet',
+                    'water_leak': 'fa-tint',
+                    'drain_clogged': 'fa-water',
+                    'flooding': 'fa-water',
+                    'illegal_dumping': 'fa-dumpster',
+                    'odor_problem': 'fa-wind',
+                    'other_sanitation': 'fa-recycle'
+                };
+                return sanitationIcons[type] || 'fa-recycle';
+            }
+            return 'fa-exclamation-circle';
+        }
+        
+        // Função para buscar coordenadas do bairro usando Nominatim API
+        async function searchNeighborhood(neighborhoodName) {
+            const normalizedName = neighborhoodName.trim();
+            
+            // Primeiro, verificar se temos coordenadas salvas
+            if (neighborhoodCoordinates[normalizedName]) {
+                return {
+                    lat: neighborhoodCoordinates[normalizedName][0],
+                    lng: neighborhoodCoordinates[normalizedName][1],
+                    display_name: `${normalizedName}, Rio de Janeiro, RJ`,
+                    found: true
+                };
+            }
+            
+            // Se não tiver, tentar a API do Nominatim
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(normalizedName + ', Rio de Janeiro, RJ')}&limit=1`;
+                
+                const response = await fetch(url, {
+                    headers: {
+                        'User-Agent': 'OccurrenceMapApp/1.0'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data && data.length > 0) {
+                    return {
+                        lat: parseFloat(data[0].lat),
+                        lng: parseFloat(data[0].lon),
+                        display_name: data[0].display_name,
+                        found: true
+                    };
+                } else {
+                    return { found: false };
+                }
+            } catch (error) {
+                console.error('Erro ao buscar bairro:', error);
+                return { found: false };
+            }
+        }
+        
+        // Função para centralizar o mapa em um bairro
+        async function centerMapOnNeighborhood(neighborhoodName) {
+            const searchBtn = document.getElementById('searchBtn');
+            const originalText = searchBtn.innerHTML;
+            searchBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            searchBtn.disabled = true;
+            
+            const result = await searchNeighborhood(neighborhoodName);
+            
+            if (result.found) {
+                map.setView([result.lat, result.lng], 15);
+                
+                // Adicionar um marcador temporário no centro do bairro
+                if (window.neighborhoodMarker) {
+                    map.removeLayer(window.neighborhoodMarker);
+                }
+                
+                window.neighborhoodMarker = L.marker([result.lat, result.lng], {
+                    icon: L.divIcon({
+                        className: 'incident-marker',
+                        html: '<i class="fas fa-map-marker-alt"></i>',
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 30]
+                    })
+                }).addTo(map);
+                
+                window.neighborhoodMarker.bindPopup(`
+                    <div class="marker-popup-content">
+                        <strong>${neighborhoodName}</strong><br>
+                        ${result.display_name}<br>
+                        <small>Bairro do Rio de Janeiro</small>
+                    </div>
+                `).openPopup();
+                
+                // Fechar o popup após 5 segundos
+                setTimeout(() => {
+                    if (window.neighborhoodMarker) {
+                        window.neighborhoodMarker.closePopup();
+                    }
+                }, 5000);
+                
+                // Feedback visual
+                searchBtn.innerHTML = '<i class="fas fa-check"></i>';
+                setTimeout(() => {
+                    searchBtn.innerHTML = originalText;
+                    searchBtn.disabled = false;
+                }, 1000);
+            } else {
+                alert(`Bairro "${neighborhoodName}" não encontrado. Tente novamente.`);
+                searchBtn.innerHTML = originalText;
+                searchBtn.disabled = false;
+            }
+        }
+        
+        // Função para adicionar uma ocorrência ao mapa
+        function addIncidentToMap(incident) {
+            const marker = L.marker([incident.lat, incident.lng], {
+                icon: L.divIcon({
+                    className: `incident-marker ${getMarkerClass(incident.category)}`,
+                    html: `<i class="fas ${getCategoryIcon(incident.category, incident.type)}"></i>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 30]
+                })
+            }).addTo(map);
+            
+            // Conteúdo do popup com link para Street View
+            const streetViewLink = generateStreetViewLink(incident.lat, incident.lng);
+            const mapsLink = generateMapsLink(incident.lat, incident.lng);
+            
+            // Obter nome da urgência
+            const urgencyNames = {
+                'low': 'Baixa',
+                'medium': 'Média',
+                'high': 'Alta'
+            };
+            
+            const popupContent = `
+                <div class="marker-popup-content">
+                    <h6><strong>${incident.title}</strong></h6>
+                    <p><small>${incident.description}</small></p>
+                    <hr>
+                    <p><i class="fas fa-tag"></i> ${getCategoryName(incident.category)}: ${getIncidentTypeName(incident.category, incident.type)}</p>
+                    <p><i class="fas fa-calendar"></i> ${incident.date} às ${incident.time}</p>
+                    <p><i class="fas fa-exclamation-triangle"></i> Urgência: <span class="urgency-badge ${incident.urgencyLevel}-urgency">${urgencyNames[incident.urgencyLevel] || 'Média'}</span></p>
+                    ${incident.address ? `<p><i class="fas fa-map-marker-alt"></i> ${incident.address}</p>` : ''}
+                    <div class="coordinates-display">
+                        ${incident.lat.toFixed(6)}, ${incident.lng.toFixed(6)}
+                    </div>
+                    <div class="action-buttons">
+                        <a href="${streetViewLink}" target="_blank" class="btn btn-sm btn-primary">
+                            <i class="fas fa-street-view"></i> Street View
+                        </a>
+                        <button class="btn btn-sm btn-success zoom-to-marker-btn" data-id="${incident.id}">
+                            <i class="fas fa-search-location"></i> Zoom
+                        </button>
+                        <button class="btn btn-sm btn-danger delete-marker-btn" data-id="${incident.id}">
+                            <i class="fas fa-trash"></i> Excluir
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+            incident.marker = marker;
+            
+            // Adicionar evento para clicar no marcador
+            marker.on('click', function() {
+                selectIncident(incident.id);
+            });
+            
+            // Adicionar evento para os botões dentro do popup
+            marker.on('popupopen', function() {
+                const deleteBtn = document.querySelector('.delete-marker-btn');
+                if (deleteBtn) {
+                    deleteBtn.addEventListener('click', function() {
+                        const id = parseInt(this.getAttribute('data-id'));
+                        if (confirm('Tem certeza que deseja excluir esta ocorrência?')) {
+                            deleteIncident(id);
+                            marker.closePopup();
+                        }
+                    });
+                }
+                
+                const zoomBtn = document.querySelector('.zoom-to-marker-btn');
+                if (zoomBtn) {
+                    zoomBtn.addEventListener('click', function() {
+                        const id = parseInt(this.getAttribute('data-id'));
+                        zoomToIncident(id);
+                    });
+                }
+            });
+        }
+        
+        // Função para adicionar uma ocorrência à lista
+        function addIncidentToList(incident) {
+            const incidentsContainer = document.getElementById('incidentsContainer');
+            const noIncidentsMsg = document.getElementById('noIncidents');
+            
+            if (noIncidentsMsg) {
+                noIncidentsMsg.style.display = 'none';
+            }
+            
+            const streetViewLink = generateStreetViewLink(incident.lat, incident.lng);
+            
+            // Obter nome da urgência
+            const urgencyNames = {
+                'low': 'Baixa',
+                'medium': 'Média',
+                'high': 'Alta'
+            };
+            
+            const incidentItem = document.createElement('div');
+            incidentItem.className = 'incident-item';
+            incidentItem.setAttribute('data-id', incident.id);
+            incidentItem.setAttribute('data-category', incident.category);
+            incidentItem.innerHTML = `
+                <div>
+                    <span class="incident-type-badge" style="background-color: ${getMarkerColor(incident.category)};">
+                        <i class="fas ${getCategoryIcon(incident.category, incident.type)}"></i> ${getCategoryName(incident.category)}
+                    </span>
+                    <span class="urgency-badge ${incident.urgencyLevel}-urgency">${urgencyNames[incident.urgencyLevel] || 'Média'}</span>
+                    <strong>${incident.title}</strong>
+                </div>
+                <small><i class="far fa-clock"></i> ${incident.date} ${incident.time}</small>
+                <div><small>${getIncidentTypeName(incident.category, incident.type)}</small></div>
+                <div class="d-flex justify-content-between mt-1">
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary zoom-to-item-btn" data-id="${incident.id}" title="Zoom no mapa">
+                            <i class="fas fa-search-location"></i>
+                        </button>
+                        <a href="${streetViewLink}" target="_blank" class="btn btn-sm btn-outline-info" title="Street View">
+                            <i class="fas fa-street-view"></i>
+                        </a>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger delete-item-btn" data-id="${incident.id}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `;
+            
+            // Adicionar evento de clique para selecionar a ocorrência
+            incidentItem.addEventListener('click', function(e) {
+                if (!e.target.classList.contains('delete-item-btn') && 
+                    !e.target.closest('.delete-item-btn') &&
+                    !e.target.classList.contains('zoom-to-item-btn') &&
+                    !e.target.closest('.zoom-to-item-btn') &&
+                    !e.target.tagName === 'A') {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    selectIncident(id);
+                }
+            });
+            
+            // Adicionar evento para o botão de zoom
+            const zoomBtn = incidentItem.querySelector('.zoom-to-item-btn');
+            zoomBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const id = parseInt(this.getAttribute('data-id'));
+                zoomToIncident(id);
+            });
+            
+            // Adicionar evento para o botão de excluir
+            const deleteBtn = incidentItem.querySelector('.delete-item-btn');
+            deleteBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const id = parseInt(this.getAttribute('data-id'));
+                if (confirm('Tem certeza que deseja excluir esta ocorrência?')) {
+                    deleteIncident(id);
+                }
+            });
+            
+            incidentsContainer.insertBefore(incidentItem, incidentsContainer.firstChild);
+        }
+        
+        // Função para selecionar uma ocorrência
+        function selectIncident(id) {
+            // Desselecionar a ocorrência anterior
+            if (selectedIncidentId !== null) {
+                const prevItem = document.querySelector(`.incident-item[data-id="${selectedIncidentId}"]`);
+                if (prevItem) {
+                    prevItem.classList.remove('selected');
+                }
+                
+                const prevIncident = registeredIncidents.find(incident => incident.id === selectedIncidentId);
+                if (prevIncident && prevIncident.marker) {
+                    prevIncident.marker._icon.classList.remove('selected');
+                }
+            }
+            
+            // Selecionar a nova ocorrência
+            selectedIncidentId = id;
+            
+            const incidentItem = document.querySelector(`.incident-item[data-id="${id}"]`);
+            if (incidentItem) {
+                incidentItem.classList.add('selected');
+                // Rolar para o item selecionado
+                incidentItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            
+            const incident = registeredIncidents.find(incident => incident.id === id);
+            if (incident) {
+                // Destacar o marcador
+                if (incident.marker) {
+                    incident.marker._icon.classList.add('selected');
+                }
+                
+                // Mostrar botão de zoom na ocorrência selecionada
+                document.getElementById('zoomToSelectedBtn').style.display = 'block';
+                
+                // Abrir o popup do marcador
+                if (incident.marker) {
+                    incident.marker.openPopup();
+                }
+                
+                // Centralizar no marcador (com zoom moderado)
+                map.setView([incident.lat, incident.lng], 16, {
+                    animate: true,
+                    duration: 1
+                });
+            }
+        }
+        
+        // Função para dar zoom em uma ocorrência específica
+        function zoomToIncident(id) {
+            const incident = registeredIncidents.find(incident => incident.id === id);
+            if (incident) {
+                // Selecionar a ocorrência
+                selectIncident(id);
+                
+                // Dar zoom mais próximo
+                map.setView([incident.lat, incident.lng], 18, {
+                    animate: true,
+                    duration: 1
+                });
+                
+                // Abrir popup
+                if (incident.marker) {
+                    incident.marker.openPopup();
+                }
+            }
+        }
+        
+        // Função para dar zoom em todas as ocorrências
+        function zoomToAllIncidents() {
+            if (registeredIncidents.length === 0) {
+                alert('Não há ocorrências para mostrar.');
+                return;
+            }
+            
+            // Criar um grupo de bounds com todas as ocorrências
+            const bounds = L.latLngBounds();
+            registeredIncidents.forEach(incident => {
+                bounds.extend([incident.lat, incident.lng]);
+            });
+            
+            // Ajustar o mapa para mostrar todas as ocorrências
+            map.fitBounds(bounds, {
+                padding: [50, 50],
+                maxZoom: 15,
+                animate: true,
+                duration: 1
+            });
+        }
+        
+        // Função para carregar todas as ocorrências salvas
+        function loadAllIncidents() {
+            // Limpar marcadores existentes
+            map.eachLayer(function(layer) {
+                if (layer instanceof L.Marker && layer !== incidentMarker && layer !== window.neighborhoodMarker) {
+                    map.removeLayer(layer);
+                }
+            });
+            
+            // Limpar lista
+            const incidentsContainer = document.getElementById('incidentsContainer');
+            incidentsContainer.innerHTML = '<div class="incident-item" id="noIncidents">Nenhuma ocorrência registrada ainda.</div>';
+            
+            // Adicionar cada ocorrência ao mapa e à lista
+            registeredIncidents.forEach((incident) => {
+                addIncidentToMap(incident);
+                addIncidentToList(incident);
+            });
+            
+            // Atualizar contador
+            updateIncidentCounter();
+            
+            // Atualizar estatísticas
+            updateStatistics();
+        }
+        
+        // Função para atualizar o contador de ocorrências
+        function updateIncidentCounter() {
+            const countElement = document.getElementById('incidentCount');
+            if (countElement) {
+                countElement.textContent = registeredIncidents.length;
+            }
+        }
+        
+        // Função para excluir uma ocorrência
+        function deleteIncident(id) {
+            // Desselecionar se for a ocorrência atual
+            if (selectedIncidentId === id) {
+                selectedIncidentId = null;
+                document.getElementById('zoomToSelectedBtn').style.display = 'none';
+            }
+            
+            // Encontrar o índice da ocorrência
+            const index = registeredIncidents.findIndex(incident => incident.id === id);
+            
+            if (index !== -1) {
+                // Remover marcador do mapa
+                if (registeredIncidents[index].marker) {
+                    map.removeLayer(registeredIncidents[index].marker);
+                }
+                
+                // Remover da lista
+                const incidentItem = document.querySelector(`.incident-item[data-id="${id}"]`);
+                if (incidentItem) {
+                    incidentItem.remove();
+                }
+                
+                // Remover do array
+                registeredIncidents.splice(index, 1);
+                
+                // Salvar alterações
+                saveIncidentsToStorage();
+                
+                // Atualizar contador
+                updateIncidentCounter();
+                
+                // Atualizar estatísticas
+                updateStatistics();
+                
+                // Mostrar mensagem se não houver ocorrências
+                if (registeredIncidents.length === 0) {
+                    const noIncidentsMsg = document.getElementById('noIncidents');
+                    if (noIncidentsMsg) {
+                        noIncidentsMsg.style.display = 'block';
+                    }
+                }
+                
+                console.log(`Ocorrência ${id} excluída. Total: ${registeredIncidents.length}`);
+            }
+        }
+        
+        // Função para limpar todas as ocorrências
+        function clearAllIncidents() {
+            if (registeredIncidents.length === 0) {
+                alert('Não há ocorrências para limpar.');
+                return;
+            }
+            
+            if (confirm(`Tem certeza que deseja excluir TODAS as ${registeredIncidents.length} ocorrências? Esta ação não pode ser desfeita.`)) {
+                // Remover todos os marcadores
+                registeredIncidents.forEach(incident => {
+                    if (incident.marker) {
+                        map.removeLayer(incident.marker);
+                    }
+                });
+                
+                // Limpar array
+                registeredIncidents = [];
+                selectedIncidentId = null;
+                
+                // Limpar lista
+                const incidentsContainer = document.getElementById('incidentsContainer');
+                incidentsContainer.innerHTML = '<div class="incident-item" id="noIncidents">Nenhuma ocorrência registrada ainda.</div>';
+                
+                // Limpar localStorage
+                localStorage.removeItem(STORAGE_KEY);
+                
+                // Atualizar contador
+                updateIncidentCounter();
+                
+                // Atualizar estatísticas
+                updateStatistics();
+                
+                // Ocultar botão de zoom na selecionada
+                document.getElementById('zoomToSelectedBtn').style.display = 'none';
+                
+                console.log('Todas as ocorrências foram excluídas.');
+            }
+        }
+        
+        // Função para filtrar ocorrências por categoria
+        function filterIncidentsByCategory(category) {
+            const incidentItems = document.querySelectorAll('.incident-item[data-id]');
+            
+            incidentItems.forEach(item => {
+                if (category === '' || item.getAttribute('data-category') === category) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+            
+            // Mostrar mensagem se não houver ocorrências na categoria
+            const visibleItems = Array.from(incidentItems).filter(item => item.style.display !== 'none');
+            const noIncidentsMsg = document.getElementById('noIncidents');
+            
+            if (visibleItems.length === 0 && registeredIncidents.length > 0) {
+                if (!noIncidentsMsg) {
+                    const incidentsContainer = document.getElementById('incidentsContainer');
+                    const msg = document.createElement('div');
+                    msg.className = 'incident-item';
+                    msg.id = 'noIncidents';
+                    msg.textContent = 'Nenhuma ocorrência nesta categoria.';
+                    incidentsContainer.appendChild(msg);
+                } else {
+                    noIncidentsMsg.style.display = 'block';
+                    noIncidentsMsg.textContent = 'Nenhuma ocorrência nesta categoria.';
+                }
+            } else if (noIncidentsMsg) {
+                noIncidentsMsg.style.display = 'none';
+            }
+        }
+        
+        // Função para alternar o tipo de mapa
+        function switchMapType(type) {
+            // Remover todas as camadas de mapa
+            for (const layerType in mapLayers) {
+                if (map.hasLayer(mapLayers[layerType])) {
+                    map.removeLayer(mapLayers[layerType]);
+                }
+            }
+            
+            // Adicionar a nova camada
+            mapLayers[type].addTo(map);
+            currentMapType = type;
+            
+            // Atualizar botões ativos
+            document.querySelectorAll('.map-controls-panel button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`mapType${type.charAt(0).toUpperCase() + type.slice(1)}`).classList.add('active');
+        }
+        
+        // Função para atualizar estatísticas
+        function updateStatistics() {
+            const total = registeredIncidents.length;
+            
+            // Atualizar total
+            document.getElementById('totalIncidents').textContent = total;
+            document.getElementById('statsTotal').textContent = total;
+            
+            // Calcular mudança percentual
+            let changePercent = 0;
+            if (previousIncidentCount > 0) {
+                changePercent = ((total - previousIncidentCount) / previousIncidentCount) * 100;
+            }
+            
+            const changeElement = document.getElementById('incidentsChange');
+            if (changePercent > 0) {
+                changeElement.textContent = `+${changePercent.toFixed(1)}%`;
+                changeElement.className = 'stats-change';
+            } else if (changePercent < 0) {
+                changeElement.textContent = `${changePercent.toFixed(1)}%`;
+                changeElement.className = 'stats-change negative';
+            } else {
+                changeElement.textContent = '0%';
+                changeElement.className = 'stats-change';
+            }
+            
+            // Calcular estatísticas por categoria
+            const categoryCounts = {
+                'crime': 0,
+                'infrastructure': 0,
+                'sanitation': 0,
+                'public_services': 0,
+                'other': 0
+            };
+            
+            // Calcular estatísticas por urgência
+            const urgencyCounts = {
+                'low': 0,
+                'medium': 0,
+                'high': 0
+            };
+            
+            // Agrupar por bairro (aproximado)
+            const neighborhoodCounts = {};
+            
+            registeredIncidents.forEach(incident => {
+                // Contar por categoria
+                categoryCounts[incident.category]++;
+                
+                // Contar por urgência
+                urgencyCounts[incident.urgencyLevel]++;
+                
+                // Tentar determinar o bairro (simplificado)
+                // Em uma implementação real, você usaria uma API de geocodificação reversa
+                // Aqui apenas contamos como "Desconhecido" para simplificar
+                neighborhoodCounts['Desconhecido'] = (neighborhoodCounts['Desconhecido'] || 0) + 1;
+            });
+            
+            // Atualizar contagens por categoria
+            document.getElementById('crimeCount').textContent = categoryCounts.crime;
+            document.getElementById('infraCount').textContent = categoryCounts.infrastructure;
+            document.getElementById('sanitationCount').textContent = categoryCounts.sanitation;
+            
+            // Atualizar contagens por urgência
+            document.getElementById('highUrgencyCount').textContent = urgencyCounts.high;
+            document.getElementById('mediumUrgencyCount').textContent = urgencyCounts.medium;
+            document.getElementById('lowUrgencyCount').textContent = urgencyCounts.low;
+            
+            // Atualizar gráfico de bairros
+            updateNeighborhoodChart(neighborhoodCounts);
+            
+            // Salvar contagem atual para próxima comparação
+            previousIncidentCount = total;
+        }
+        
+        // Função para atualizar gráfico de bairros
+        function updateNeighborhoodChart(neighborhoodCounts) {
+            const ctx = document.getElementById('neighborhoodChart').getContext('2d');
+            
+            // Destruir gráfico anterior se existir
+            if (neighborhoodChart) {
+                neighborhoodChart.destroy();
+            }
+            
+            const labels = Object.keys(neighborhoodCounts);
+            const data = Object.values(neighborhoodCounts);
+            
+            // Criar cores
+            const backgroundColors = [
+                'rgba(231, 76, 60, 0.7)',
+                'rgba(52, 152, 219, 0.7)',
+                'rgba(155, 89, 182, 0.7)',
+                'rgba(243, 156, 18, 0.7)',
+                'rgba(22, 160, 133, 0.7)'
+            ];
+            
+            neighborhoodChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: backgroundColors.slice(0, labels.length),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.label || '';
+                                    const value = context.raw || 0;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = Math.round((value / total) * 100);
+                                    return `${label}: ${value} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Configurar autocomplete para busca de bairros
+        $(function() {
+            $("#neighborhoodSearch").autocomplete({
+                source: rioNeighborhoods,
+                minLength: 2,
+                delay: 100,
+                select: function(event, ui) {
+                    setTimeout(() => {
+                        centerMapOnNeighborhood(ui.item.value);
+                    }, 100);
+                }
+            });
+        });
+        
+        // Evento de clique no botão de busca
+        document.getElementById('searchBtn').addEventListener('click', function() {
+            const neighborhoodName = document.getElementById('neighborhoodSearch').value;
+            if (neighborhoodName.trim() !== '') {
+                centerMapOnNeighborhood(neighborhoodName);
+            } else {
+                alert('Por favor, digite o nome de um bairro.');
+            }
+        });
+        
+        // Evento de tecla Enter no campo de busca
+        document.getElementById('neighborhoodSearch').addEventListener('keyup', function(event) {
+            if (event.key === 'Enter') {
+                const neighborhoodName = document.getElementById('neighborhoodSearch').value;
+                if (neighborhoodName.trim() !== '') {
+                    centerMapOnNeighborhood(neighborhoodName);
+                }
+            }
+        });
+        
+        // Botão para resetar a vista do mapa
+        document.getElementById('resetViewBtn').addEventListener('click', function() {
+            map.setView([-22.9068, -43.1729], 12); // Centro do Rio
+            if (window.neighborhoodMarker) {
+                map.removeLayer(window.neighborhoodMarker);
+                window.neighborhoodMarker = null;
+            }
+            // Desselecionar ocorrência
+            if (selectedIncidentId !== null) {
+                const prevItem = document.querySelector(`.incident-item[data-id="${selectedIncidentId}"]`);
+                if (prevItem) {
+                    prevItem.classList.remove('selected');
+                }
+                
+                const prevIncident = registeredIncidents.find(incident => incident.id === selectedIncidentId);
+                if (prevIncident && prevIncident.marker) {
+                    prevIncident.marker._icon.classList.remove('selected');
+                }
+                selectedIncidentId = null;
+                document.getElementById('zoomToSelectedBtn').style.display = 'none';
+            }
+        });
+        
+        // Função para alternar o estado do painel (expandir/recolher)
+        function togglePanel() {
+            const formPanel = document.getElementById('formPanel');
+            const toggleBtn = document.getElementById('toggleBtn');
+            const toggleIcon = toggleBtn.querySelector('i');
+            const mapControlsPanel = document.getElementById('mapControlsPanel');
+            
+            isPanelExpanded = !isPanelExpanded;
+            
+            if (isPanelExpanded) {
+                // Expandir painel
+                formPanel.classList.remove('collapsed');
+                toggleIcon.className = 'fas fa-chevron-up';
+                toggleBtn.title = 'Recolher';
+                mapControlsPanel.classList.remove('collapsed-form');
+            } else {
+                // Recolher painel
+                formPanel.classList.add('collapsed');
+                toggleIcon.className = 'fas fa-chevron-down';
+                toggleBtn.title = 'Expandir';
+                mapControlsPanel.classList.add('collapsed-form');
+            }
+        }
+        
+        // Função para alternar o estado do painel de estatísticas
+        function toggleStatsPanel() {
+            const statsPanel = document.getElementById('statsPanel');
+            const toggleStatsBtn = document.getElementById('toggleStatsBtn');
+            const toggleStatsIcon = toggleStatsBtn.querySelector('i');
+            const statsContent = document.getElementById('statsContent');
+            
+            isStatsPanelExpanded = !isStatsPanelExpanded;
+            
+            if (isStatsPanelExpanded) {
+                // Expandir painel
+                statsContent.style.display = 'block';
+                toggleStatsIcon.className = 'fas fa-chevron-up';
+                toggleStatsBtn.title = 'Recolher estatísticas';
+            } else {
+                // Recolher painel
+                statsContent.style.display = 'none';
+                toggleStatsIcon.className = 'fas fa-chevron-down';
+                toggleStatsBtn.title = 'Expandir estatísticas';
+            }
+        }
+        
+        // Adicionar evento de clique no cabeçalho do painel para recolher/expandir
+        document.getElementById('panelHeader').addEventListener('click', function(e) {
+            // Evitar que o clique no botão de toggle dispare duas vezes
+            if (!e.target.closest('.toggle-btn')) {
+                togglePanel();
+            }
+        });
+        
+        // Adicionar evento de clique no botão de toggle
+        document.getElementById('toggleBtn').addEventListener('click', function(e) {
+            e.stopPropagation(); // Evitar que o clique propague para o cabeçalho
+            togglePanel();
+        });
+        
+        // Adicionar evento de clique no botão de toggle do painel de estatísticas
+        document.getElementById('toggleStatsBtn').addEventListener('click', function(e) {
+            e.stopPropagation();
+            toggleStatsPanel();
+        });
+        
+        // Botão para mostrar/ocultar painel de estatísticas
+        document.getElementById('toggleStatsPanelBtn').addEventListener('click', function() {
+            const statsPanel = document.getElementById('statsPanel');
+            const isVisible = statsPanel.style.display !== 'none';
+            statsPanel.style.display = isVisible ? 'none' : 'block';
+            this.title = isVisible ? 'Mostrar estatísticas' : 'Ocultar estatísticas';
+        });
+        
+        // Controles do tipo de mapa
+        document.getElementById('mapTypeStreet').addEventListener('click', function() {
+            switchMapType('street');
+        });
+        
+        document.getElementById('mapTypeSatellite').addEventListener('click', function() {
+            switchMapType('satellite');
+        });
+        
+        document.getElementById('mapTypeHybrid').addEventListener('click', function() {
+            switchMapType('hybrid');
+        });
+        
+        document.getElementById('mapTypeTerrain').addEventListener('click', function() {
+            switchMapType('terrain');
+        });
+        
+        // Capturar clique no mapa para definir localização
+        map.on('click', function(e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+            
+            // Atualizar campos de coordenadas
+            document.getElementById('latitude').value = lat.toFixed(6);
+            document.getElementById('longitude').value = lng.toFixed(6);
+            
+            // Atualizar link do Street View no formulário
+            const streetViewLink = generateStreetViewLink(lat, lng);
+            const streetViewLinkElement = document.getElementById('streetViewLink');
+            streetViewLinkElement.href = streetViewLink;
+            document.getElementById('streetViewLinkContainer').style.display = 'block';
+            
+            // Remover marcador anterior, se existir
+            if (incidentMarker) {
+                map.removeLayer(incidentMarker);
+            }
+            
+            // Adicionar novo marcador temporário
+            incidentMarker = L.marker([lat, lng], {
+                icon: L.divIcon({
+                    className: 'incident-marker',
+                    html: '<i class="fas fa-map-pin"></i>',
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 30]
+                })
+            }).addTo(map);
+            
+            const tempStreetViewLink = generateStreetViewLink(lat, lng);
+            incidentMarker.bindPopup(`
+                <div class="marker-popup-content">
+                    <b>Local selecionado para ocorrência</b><br>
+                    <div class="coordinates-display">
+                        ${lat.toFixed(6)}, ${lng.toFixed(6)}
+                    </div>
+                    <div class="mt-2">
+                        <a href="${tempStreetViewLink}" target="_blank" class="street-view-link">
+                            <i class="fas fa-street-view"></i> Pré-visualizar no Street View
+                        </a>
+                    </div>
+                    <p><small>Clique aqui para remover</small></p>
+                </div>
+            `).openPopup();
+            
+            // Permitir remover o marcador clicando nele
+            incidentMarker.on('click', function() {
+                map.removeLayer(incidentMarker);
+                incidentMarker = null;
+                document.getElementById('latitude').value = '';
+                document.getElementById('longitude').value = '';
+                document.getElementById('streetViewLinkContainer').style.display = 'none';
+            });
+        });
+        
+        // Definir data atual como padrão
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('incidentDate').value = today;
+        
+        // Definir hora atual como padrão
+        const now = new Date();
+        const currentTime = now.getHours().toString().padStart(2, '0') + ':' + 
+                           now.getMinutes().toString().padStart(2, '0');
+        document.getElementById('incidentTime').value = currentTime;
+        
+        // Manipular envio do formulário
+        document.getElementById('incidentForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Validação básica de localização
+            const lat = document.getElementById('latitude').value;
+            const lng = document.getElementById('longitude').value;
+            
+            if (!lat || !lng) {
+                alert('Por favor, clique no mapa para marcar a localização da ocorrência.');
+                return;
+            }
+            
+            // Validação de categoria
+            const category = document.getElementById('incidentCategory').value;
+            if (!category) {
+                alert('Por favor, selecione uma categoria para a ocorrência.');
+                return;
+            }
+            
+            // Determinar o tipo específico baseado na categoria
+            let type = '';
+            if (category === 'crime') {
+                type = document.getElementById('crimeType').value;
+                if (!type) {
+                    alert('Por favor, selecione o tipo de crime.');
+                    return;
+                }
+            } else if (category === 'infrastructure') {
+                type = document.getElementById('infrastructureType').value;
+                if (!type) {
+                    alert('Por favor, selecione o tipo de problema de infraestrutura.');
+                    return;
+                }
+            } else if (category === 'sanitation') {
+                type = document.getElementById('sanitationType').value;
+                if (!type) {
+                    alert('Por favor, selecione o tipo de problema de saneamento.');
+                    return;
+                }
+            } else {
+                type = 'other';
+            }
+            
+            // Gerar ID único para a ocorrência
+            const newId = registeredIncidents.length > 0 ? 
+                Math.max(...registeredIncidents.map(i => i.id)) + 1 : 1;
+            
+            // Criar objeto com os dados da ocorrência
+            const newIncident = {
+                id: newId,
+                lat: parseFloat(lat),
+                lng: parseFloat(lng),
+                category: category,
+                type: type,
+                title: document.getElementById('incidentTitle').value,
+                description: document.getElementById('incidentDescription').value,
+                date: document.getElementById('incidentDate').value,
+                time: document.getElementById('incidentTime').value,
+                urgencyLevel: document.getElementById('urgencyLevel').value,
+                address: document.getElementById('address').value,
+                reporterName: document.getElementById('reporterName').value || 'Anônimo',
+                reporterPhone: document.getElementById('reporterPhone').value,
+                reporterEmail: document.getElementById('reporterEmail').value,
+                allowContact: document.getElementById('allowContact').checked,
+                registrationDate: new Date().toISOString()
+            };
+            
+            // Adicionar detalhes específicos para infraestrutura
+            if (category === 'infrastructure') {
+                newIncident.problemSize = document.getElementById('problemSize').value;
+                newIncident.riskLevel = document.getElementById('riskLevel').value;
+                
+                // Capturar múltiplas seleções de área afetada
+                const affectedAreaSelect = document.getElementById('affectedArea');
+                const selectedAreas = [];
+                for (let i = 0; i < affectedAreaSelect.options.length; i++) {
+                    if (affectedAreaSelect.options[i].selected) {
+                        selectedAreas.push(affectedAreaSelect.options[i].value);
+                    }
+                }
+                newIncident.affectedAreas = selectedAreas;
+            }
+            
+            // Adicionar ocorrência ao array
+            registeredIncidents.push(newIncident);
+            
+            // Salvar no localStorage
+            saveIncidentsToStorage();
+            
+            // Adicionar ocorrência ao mapa e à lista
+            addIncidentToMap(newIncident);
+            addIncidentToList(newIncident);
+            
+            // Fechar popup do marcador temporário, se existir
+            if (incidentMarker) {
+                incidentMarker.closePopup();
+            }
+            
+            // Feedback visual de sucesso
+            const submitBtn = document.querySelector('.btn-report');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> Ocorrência Registrada!';
+            submitBtn.style.backgroundColor = '#2ecc71';
+            
+            setTimeout(() => {
+                submitBtn.innerHTML = originalText;
+                submitBtn.style.backgroundColor = '';
+            }, 2000);
+            
+            // Limpar apenas alguns campos do formulário
+            document.getElementById('incidentTitle').value = '';
+            document.getElementById('incidentDescription').value = '';
+            document.getElementById('latitude').value = '';
+            document.getElementById('longitude').value = '';
+            document.getElementById('address').value = '';
+            document.getElementById('streetViewLinkContainer').style.display = 'none';
+            
+            // Manter a categoria selecionada para facilitar registros repetidos
+            // Limpar outros campos
+            document.getElementById('reporterName').value = '';
+            document.getElementById('reporterPhone').value = '';
+            document.getElementById('reporterEmail').value = '';
+            document.getElementById('allowContact').checked = false;
+            
+            // Remover o marcador temporário do mapa para permitir novo registro
+            if (incidentMarker) {
+                map.removeLayer(incidentMarker);
+                incidentMarker = null;
+            }
+            
+            // Atualizar contador
+            updateIncidentCounter();
+            
+            // Atualizar estatísticas
+            updateStatistics();
+            
+            // Selecionar automaticamente a nova ocorrência
+            selectIncident(newId);
+            zoomToIncident(newId);
+            
+            // Log dos dados (para depuração)
+            console.log('Ocorrência registrada:', newIncident);
+            console.log('Total de ocorrências:', registeredIncidents.length);
+        });
+        
+        // Botão para limpar formulário
+        document.getElementById('resetForm').addEventListener('click', function() {
+            if (confirm('Tem certeza que deseja limpar todos os campos do formulário?')) {
+                document.getElementById('incidentForm').reset();
+                document.getElementById('incidentDate').value = today;
+                document.getElementById('incidentTime').value = currentTime;
+                document.getElementById('incidentCategory').selectedIndex = 0;
+                toggleIncidentType();
+                document.getElementById('streetViewLinkContainer').style.display = 'none';
+                
+                // Remover marcador do mapa
+                if (incidentMarker) {
+                    map.removeLayer(incidentMarker);
+                    incidentMarker = null;
+                }
+                
+                // Limpar campos de coordenadas
+                document.getElementById('latitude').value = '';
+                document.getElementById('longitude').value = '';
+            }
+        });
+        
+        // Botão para limpar todas as ocorrências
+        document.getElementById('clearAllBtn').addEventListener('click', function() {
+            clearAllIncidents();
+        });
+        
+        // Botão para filtrar ocorrências
+        document.getElementById('filterBtn').addEventListener('click', function() {
+            const filterOptions = document.getElementById('filterOptions');
+            if (filterOptions.style.display === 'none') {
+                filterOptions.style.display = 'block';
+                this.innerHTML = '<i class="fas fa-times"></i>';
+                this.title = 'Remover filtro';
+            } else {
+                filterOptions.style.display = 'none';
+                this.innerHTML = '<i class="fas fa-filter"></i>';
+                this.title = 'Filtrar ocorrências';
+                filterIncidentsByCategory('');
+            }
+        });
+        
+        // Evento de mudança no filtro de categoria
+        document.getElementById('categoryFilter').addEventListener('change', function() {
+            filterIncidentsByCategory(this.value);
+        });
+        
+        // Controles de zoom
+        document.getElementById('zoomInBtn').addEventListener('click', function() {
+            map.zoomIn();
+        });
+        
+        document.getElementById('zoomOutBtn').addEventListener('click', function() {
+            map.zoomOut();
+        });
+        
+        document.getElementById('zoomToSelectedBtn').addEventListener('click', function() {
+            if (selectedIncidentId !== null) {
+                zoomToIncident(selectedIncidentId);
+            }
+        });
+        
+        document.getElementById('zoomToAllBtn').addEventListener('click', function() {
+            zoomToAllIncidents();
+        });
+        
+        // Carregar ocorrências salvas ao iniciar
+        window.addEventListener('load', function() {
+            loadAllIncidents();
+            updateStatistics();
+        });
+    </script>
+</body>
+</html>
